@@ -1,0 +1,5 @@
+lazy-lock.json
+.session
+shada/
+*.log
+.DS_Store

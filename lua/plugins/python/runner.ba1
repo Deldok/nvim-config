@@ -1,0 +1,126 @@
+local M = {}
+
+local env = require("plugins.python.env")
+
+---------------------------------------------------------
+-- DEBUG helper
+---------------------------------------------------------
+local function dbg(buf, msg)
+  vim.api.nvim_buf_set_lines(buf, -1, -1, false, { "🔍 DEBUG: " .. msg })
+end
+
+---------------------------------------------------------
+-- Parser für Python-Fehler -> QuickFix-Einträge
+---------------------------------------------------------
+local function parse_errors(lines)
+  local qf = {}
+
+  for _, line in ipairs(lines) do
+    local file, lnum = line:match('File "(.+)", line (%d+)')
+    if file and lnum then
+      table.insert(qf, {
+        filename = file,
+        lnum = tonumber(lnum),
+        col = 1,
+        text = line,
+        type = "E",
+      })
+    end
+  end
+
+  return qf
+end
+
+---------------------------------------------------------
+-- Ausgabe-Fenster erstellen
+---------------------------------------------------------
+local function create_output_split()
+  vim.cmd("botright 15split")
+  local buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_option(buf, "buftype", "nofile")
+  vim.api.nvim_buf_set_option(buf, "bufhidden", "wipe")
+  vim.api.nvim_buf_set_option(buf, "swapfile", false)
+  return buf
+end
+
+---------------------------------------------------------
+-- RUN
+---------------------------------------------------------
+function M.run()
+  if vim.bo.filetype ~= "python" then
+    vim.notify("Das ist keine Python-Datei!", vim.log.levels.WARN)
+    return
+  end
+
+  -----------------------------------------------------
+  -- Fenster + Debug
+  -----------------------------------------------------
+  local out_buf = create_output_split()
+  dbg(out_buf, "Runner gestartet")
+
+  local file = vim.fn.expand("%:p")
+  dbg(out_buf, "Datei: " .. file)
+
+  local python = env.detect_python()
+  dbg(out_buf, "Python erkannt: " .. python)
+
+  local cmd = python .. " " .. file
+  dbg(out_buf, "CMD: " .. cmd)
+
+  -----------------------------------------------------
+  -- Start job
+  -----------------------------------------------------
+  local error_lines = {}
+
+  local job = vim.fn.jobstart(cmd, {
+    stdout_buffered = true,
+    stderr_buffered = true,
+    pty = true,
+
+    on_stdout = function(_, data)
+      if data then
+        dbg(out_buf, "stdout erhalten")
+        vim.api.nvim_buf_set_lines(out_buf, -1, -1, false, data)
+      else
+        dbg(out_buf, "stdout = nil")
+      end
+    end,
+
+    on_stderr = function(_, data)
+      if data then
+        dbg(out_buf, "stderr erhalten")
+        for _, l in ipairs(data) do
+          table.insert(error_lines, l)
+          vim.api.nvim_buf_set_lines(out_buf, -1, -1, false, { "❗ " .. l })
+        end
+      else
+        dbg(out_buf, "stderr = nil")
+      end
+    end,
+
+    on_exit = function(_, code)
+      dbg(out_buf, "Job exit code: " .. tostring(code))
+
+      local qf = parse_errors(error_lines)
+      if #qf > 0 then
+        dbg(out_buf, "QuickFix befüllt")
+        vim.fn.setqflist(qf, "r")
+        vim.cmd("copen")
+      else
+        dbg(out_buf, "Keine Fehler erkannt")
+        vim.cmd("cclose")
+      end
+    end,
+  })
+
+  -----------------------------------------------------
+  -- Jobstart prüfen
+  -----------------------------------------------------
+  if job <= 0 then
+    dbg(out_buf, "❌ jobstart FAILED: " .. tostring(job))
+  else
+    dbg(out_buf, "jobstart OK, ID = " .. job)
+  end
+end
+
+return M

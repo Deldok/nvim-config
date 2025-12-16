@@ -1,0 +1,51 @@
+return {
+  "rebelot/heirline.nvim",
+  opts = function(_, opts)
+    -- Lade NACH AstroUI
+    local status = require("astroui.status")
+    
+    -- Sicherer Check
+    if not status or not status.component then
+      vim.notify("AstroUI Status nicht verfügbar!", vim.log.levels.ERROR)
+      return opts
+    end
+
+    local env = require("plugins.python.env")
+
+    ----------------------------------------------------------------------
+    -- Python Badge (einfachste Variante)
+    ----------------------------------------------------------------------
+    local python_badge = {
+      condition = function() 
+        return vim.bo.filetype == "python" 
+      end,
+      provider = function()
+        local ok, badge = pcall(env.get_badge)
+        if ok then
+          return "  " .. badge .. " "
+        else
+          return ""
+        end
+      end,
+      hl = { fg = "#7FB4CA", bold = true },
+    }
+
+    ----------------------------------------------------------------------
+    -- Füge Badge in DEFAULT Statusline ein (nicht überschreiben!)
+    ----------------------------------------------------------------------
+    if opts.statusline and type(opts.statusline) == "table" then
+      -- Finde die Position nach git_diff
+      for i, comp in ipairs(opts.statusline) do
+        if type(comp) == "table" and comp.provider then
+          local str = tostring(comp.provider)
+          if str:match("git_diff") then
+            table.insert(opts.statusline, i + 1, python_badge)
+            break
+          end
+        end
+      end
+    end
+
+    return opts
+  end,
+}

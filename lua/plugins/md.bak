@@ -1,0 +1,50 @@
+return {
+  -- Live-Rendering IM Editor (hast du schon)
+  {
+    "MeanderingProgrammer/render-markdown.nvim",
+    ft = { "markdown" },
+    dependencies = {
+      "nvim-treesitter/nvim-treesitter",
+      "nvim-tree/nvim-web-devicons",
+    },
+    opts = {
+      start_enabled = true,
+      render_modes = { "n", "c" },
+      headings = { "󰲡 ", "󰲣 ", "󰲥 ", "󰲧 ", "󰲩 ", "󰲫 " },
+      code = {
+        enabled = true,
+        sign = true,
+        style = "full",
+        border = "thin",
+        highlight = "RenderMarkdownCode",
+      },
+      bullets = { "●", "○", "◆", "◇" },
+      checkbox = {
+        unchecked = { icon = "󰄱 " },
+        checked = { icon = "󰱒 " },
+      },
+      pipe_table = { enabled = true },
+      link = {
+        enabled = true,
+        image = "󰥶 ",
+        hyperlink = "󰌹 ",
+      },
+    },
+  },
+
+  -- Browser-Preview (NEU hinzufügen)
+  {
+    "iamcco/markdown-preview.nvim",
+    cmd = { "MarkdownPreviewToggle", "MarkdownPreview", "MarkdownPreviewStop" },
+    ft = { "markdown" },
+    build = function()
+      vim.fn["mkdp#util#install"]()
+    end,
+    config = function()
+      vim.g.mkdp_auto_start = 0
+      vim.g.mkdp_auto_close = 1
+      vim.g.mkdp_refresh_slow = 0
+      vim.g.mkdp_theme = "dark"
+    end,
+  },
+}

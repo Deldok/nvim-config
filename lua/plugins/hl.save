@@ -1,0 +1,35 @@
+return {
+  "rebelot/heirline.nvim",
+  opts = function(_, opts)
+    local status = require("astroui.status")
+    local env = require("plugins.python.env")
+
+    -- Python Component
+    local python_badge = status.component.builder({
+      {
+        condition = function() return vim.bo.filetype == "python" end,
+        provider = function() return "  " .. env.get_badge() .. " " end,
+        hl = { fg = "#7FB4CA", bold = true },
+      },
+    })
+
+    -- ERSETZE die komplette Statusline
+    opts.statusline = {
+      hl = { fg = "fg", bg = "bg" },
+      
+      status.component.mode(),           -- 1. Mode
+      status.component.git_branch(),     -- 2. Git Branch
+      status.component.file_info(),      -- 3. Filename
+      python_badge,                      -- 4. UNSER Badge
+      status.component.git_diff(),       -- 5. Git Diff
+      status.component.diagnostics(),    -- 6. Errors
+      status.component.fill(),           -- Spacer
+      status.component.cmd_info(),       -- Right side
+      status.component.lsp(),
+      status.component.treesitter(),
+      status.component.nav(),
+    }
+
+    return opts
+  end,
+}
